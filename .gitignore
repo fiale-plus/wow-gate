@@ -1,0 +1,21 @@
+# Binaries
+/wow-gate
+bin/
+dist/
+
+# Local runtime state & SQLite
+*.db
+*.db-shm
+*.db-wal
+*.sock
+.wow-gate/
+
+# Config with local overrides
+config.yaml
+.env
+.env.*
+
+# OS / Editor
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,6 @@
+{"type":"response","id":"init-state","command":"get_state","success":true,"data":{"sessionId":"sess-123"}}
+{"type":"message_update","assistantMessageEvent":{"type":"text_delta","delta":"Opened https://github.com/acme/repo/pull/42 and CI https://github.com/acme/repo/actions/runs/777."}}
+{"type":"tool_execution_start","toolCallId":"t1","toolName":"bash","args":{"command":"ls"}}
+{"type":"tool_execution_end","toolCallId":"t1","toolName":"bash","isError":false}
+{"type":"response","id":"init-prompt","success":false,"error":"429 rate limit exceeded"}
+{"type":"rate_limit","message":"slow down","retry_after":30}

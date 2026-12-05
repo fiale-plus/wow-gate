@@ -1,0 +1,12 @@
+{"type":"system","subtype":"init","session_id":"sess-123","model":"claude-opus"}
+{"type":"assistant","session_id":"sess-123","message":{"role":"assistant","content":[{"type":"thinking","thinking":"hmm"},{"type":"text","text":"Opened https://github.com/acme/repo/pull/42 and CI https://github.com/acme/repo/actions/runs/999."},{"type":"tool_use","id":"toolu_1","name":"Bash","input":{"command":"ls"}}]}}
+{"type":"user","message":{"role":"user","content":[{"type":"tool_result","tool_use_id":"toolu_1","content":"file.txt"}]}}
+{"type":"stream_event","event":{"type":"content_block_delta","delta":{"type":"text_delta","text":"partial https://github.com/acme/repo/pull/7"}}}
+{"type":"result","subtype":"success","is_error":false,"session_id":"sess-123","result":"All done"}
+{"type":"result","subtype":"error_during_execution","is_error":true,"session_id":"sess-123","errors":["API Error: 429 rate limit exceeded"]}
+{"type":"result","subtype":"error_during_execution","is_error":true,"result":"tool crashed"}
+{"type":"rate_limit_event","rate_limit_info":{"status":"rejected","retry_after":120}}
+{"type":"error","error":{"type":"overloaded_error","message":"Overloaded"},"retry_after_seconds":30}
+{"type":"assistant","message":{"content":[]},"error":"rate_limit"}
+{"type":"mystery","session_id":"sess-9"}
+not json at all

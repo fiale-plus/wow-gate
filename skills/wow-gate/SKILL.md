@@ -1,0 +1,32 @@
+---
+name: wow-gate
+description: Delegate, steer, tail, and cancel long-running coding harness jobs through the local wow-gate CLI.
+---
+
+# wow-gate
+Use `wow-gate` for coding harness jobs that may outlast a quick command, need isolated worktrees, or must survive terminal/turn disconnects. Always pass `--json` for structured output.
+
+The binary links no `net/http` and opens no inbound TCP port. Invoke it through a trusted local command runner; no SSH is used. Harness permissions still apply, and wow-gate is not a sandbox or approval boundary. Commands communicate with the local daemon over a Unix socket.
+
+## Golden Rules
+
+1. Run `wow-gate --help` or `wow-gate <cmd> --help` to discover exact flags.
+2. Always use `--json` and a deterministic `--client-id` on submit to avoid duplicate jobs on retries.
+3. Set `--coordinator <bot-session-id>` so status, result, list, and wake metadata identify the originating session.
+4. Use `--worktree auto` for concurrent edits in one repository; inspect before cleaning with `wow-gate clean <job_id>`.
+5. Do not tight-loop poll. Wait for configured wake callbacks or check periodically with `wow-gate list --since <ts> --json`.
+6. Page logs with `wow-gate logs <job_id> --after <next_event_id> --limit 50 --json`; steer a job instead of killing it when possible.
+
+## Quick Reference
+
+```bash
+wow-gate submit --json --client-id <id> --coordinator <bot-session-id> --lane <lane> --cwd <dir> --worktree auto --prompt "<task>"
+wow-gate status --json <job_id>
+wow-gate logs --json <job_id> --after 0 --limit 50
+wow-gate steer --json <job_id> --mode steer "<redirect>"
+wow-gate cancel --json <job_id>
+wow-gate result --json <job_id>
+wow-gate clean --json <job_id>
+```
+
+Outbound wake is optional: configure `notifications.on_event_cmd` (for example `scripts/wow-gate-wake-hook.sh`) and `notifications.on_event_events`. The hook receives metadata-only JSON and coordinator/job fields in its environment; failed exits are retried by the SQLite outbox.

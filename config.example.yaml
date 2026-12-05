@@ -1,0 +1,30 @@
+# Copy to ~/.config/wow-gate/config.yaml after reviewing.
+# The built-in mock lane runs locally without provider access.
+idle_timeout: 5m
+worktree_branch_prefix: wow-gate
+
+notifications:
+  desktop: false
+  # External hooks are disabled unless you explicitly add on_event_cmd.
+  # on_event_cmd: ~/.local/bin/wow-gate-wake-hook.sh
+  # on_event_events: [done, failed, blocked, quota_exhausted, awaiting_approval]
+
+lanes:
+  demo:
+    harness: mock
+    concurrency: 1
+
+  # Optional: uncomment a lane only after configuring the harness and its permissions.
+  # codex-local:
+  #   harness: codex
+  #   concurrency: 1
+  #   require_approval: true
+  #   env_passthrough: []
+  # omp-local:
+  #   harness: omp
+  #   concurrency: 1
+  #   require_approval: true
+  # claude-local:
+  #   harness: claude
+  #   concurrency: 1
+  #   require_approval: true
