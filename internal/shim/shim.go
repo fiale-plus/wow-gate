@@ -138,7 +138,7 @@ func Run(ctx context.Context, opts RunOptions) error {
 	if effectiveDir == "" {
 		effectiveDir = job.CWD
 	}
-	spec := adapter.JobSpec{JobID: job.ID, Prompt: job.Prompt, Model: job.Model, Effort: job.Effort, CWD: effectiveDir, SessionID: job.SessionID, Env: env}
+	spec := adapter.JobSpec{JobID: job.ID, Prompt: job.Prompt, Model: job.Model, Effort: job.Effort, CWD: effectiveDir, SessionID: job.SessionID, Env: env, ExtraArgs: append([]string(nil), lane.ExtraArgs...)}
 
 	bin, args, extraEnv := ad.BuildCommand(spec)
 	cmd := exec.Command(bin, args...)

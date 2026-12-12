@@ -2,7 +2,7 @@
 
 A local job queue for coding agents you don't want tied to an open terminal.
 
-Submit from a script or assistant, get a job ID back, and return later to inspect logs, read the result, steer a supported harness, or cancel. wow-gate runs on the same machine as OMP, Codex, or Claude Code. The built-in mock lets you try it without a model, account, or API key.
+Submit from a script or assistant, get a job ID back, block cleanly with `wow-gate wait`, or return later to inspect logs, read the result, steer a supported harness, or cancel. wow-gate runs on the same machine as OMP, Pi (`pi --mode rpc`), Codex, or Claude Code, with opt-in `delegation_mode` (`standard` | `strict`) and lane `extra_args`. The built-in mock lets you try it without a model, account, or API key.
 
 - **Reusable job IDs:** retry a submission with the same client ID without starting another copy.
 - **Detached workers:** close the client without losing the job. A restarted daemon can reconnect to a worker that is still alive; a machine reboot or dead worker interrupts the job.

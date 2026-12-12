@@ -57,6 +57,7 @@ func (a *Adapter) BuildCommand(spec adapter.JobSpec) (string, []string, []string
 	if spec.SessionID != "" {
 		args = append(args, "--resume", spec.SessionID)
 	}
+	args = append(args, spec.ExtraArgs...)
 	env := append([]string(nil), spec.Env...)
 	return a.bin, args, env
 }

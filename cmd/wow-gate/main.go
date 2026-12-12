@@ -127,7 +127,7 @@ var jsonValueFlags = map[string]bool{
 	"cwd": true, "worktree": true, "branch-prefix": true, "model": true, "effort": true,
 	"priority": true, "fallback-lane": true, "prompt": true, "state": true, "since": true,
 	"limit": true, "after": true, "mode": true, "reason": true, "decision": true,
-	"note": true, "job-id": true, "coordinator": true,
+	"note": true, "job-id": true, "coordinator": true, "timeout": true, "interval": true,
 }
 
 func wantJSON(args []string) bool {
@@ -250,7 +250,7 @@ Flags:
   --client-id <id>      idempotency key (duplicates return deduplicated=true)
   --coordinator <id>    coordinator identifier
   --lane <name>         lane name
-  --harness <name>      omp|codex|claude|mock
+  --harness <name>      omp|codex|claude|pi|mock
   --cwd <dir>           working directory (default ".")
   --worktree <mode>     none|auto (default none)
   --branch-prefix <p>   branch prefix for auto worktrees
@@ -455,6 +455,21 @@ Flags:
 				}
 				return e.emit(r, h)
 			},
+		},
+		"wait": {
+			summary: "wait for one or more jobs to settle",
+			usage: `Usage: wow-gate wait [flags] <id> [<id>...]
+
+Block until all specified jobs (or any job with --any) reach a terminal state
+(done, failed, cancelled, interrupted) or require coordinator intervention
+(blocked, awaiting_approval).
+
+Flags:
+  --timeout <dur>    max wait duration, e.g. 5m, 30s (default: no timeout)
+  --interval <dur>   poll interval against local daemon (default: 500ms)
+  --any              return as soon as any specified job settles`,
+			spec: flagSpec{"timeout": true, "interval": true, "any": false},
+			run:  cmdWait,
 		},
 		"clean": {
 			summary: "remove a finished job's worktree",
@@ -709,6 +724,171 @@ func cmdLogs(e *env, p parsed) error {
 	}
 	fmt.Fprintf(&b, "next_event_id=%d has_more=%v", r.NextEventID, r.HasMore)
 	return e.emit(r, b.String())
+}
+
+type waitJob struct {
+	JobID         string `json:"job_id"`
+	State         string `json:"state"`
+	Lane          string `json:"lane"`
+	Harness       string `json:"harness"`
+	Model         string `json:"model"`
+	ElapsedS      int64  `json:"elapsed_s"`
+	LastEventID   int64  `json:"last_event_id"`
+	Summary       string `json:"summary,omitempty"`
+	BlockedReason string `json:"blocked_reason,omitempty"`
+	ExitCode      *int   `json:"exit_code,omitempty"`
+	ErrorKind     string `json:"error_kind,omitempty"`
+	LogPath       string `json:"log_path,omitempty"`
+	SessionID     string `json:"session_id,omitempty"`
+	WorktreePath  string `json:"worktree_path,omitempty"`
+	BranchName    string `json:"branch_name,omitempty"`
+	Coordinator   string `json:"coordinator,omitempty"`
+}
+
+type waitResult struct {
+	TimedOut bool      `json:"timed_out"`
+	Jobs     []waitJob `json:"jobs"`
+}
+
+func isWaitSettled(state string) bool {
+	return store.IsTerminalState(state) || state == store.StateBlocked || state == store.StateAwaitingApproval
+}
+
+func cmdWait(e *env, p parsed) error {
+	if len(p.pos) < 1 {
+		return usagef("usage: wow-gate wait [--timeout <dur>] [--interval <dur>] [--any] <id> [<id>...]")
+	}
+	ids := make([]string, 0, len(p.pos))
+	seen := make(map[string]bool, len(p.pos))
+	for _, id := range p.pos {
+		if id == "" {
+			return usagef("job id cannot be empty")
+		}
+		if !seen[id] {
+			seen[id] = true
+			ids = append(ids, id)
+		}
+	}
+	var timeout time.Duration
+	if p.has("timeout") {
+		d, err := time.ParseDuration(p.str("timeout", ""))
+		if err != nil || d < 0 {
+			return usagef("invalid --timeout %q: expected non-negative Go duration (e.g. 30s, 5m)", p.str("timeout", ""))
+		}
+		timeout = d
+	}
+	interval := 500 * time.Millisecond
+	if p.has("interval") {
+		d, err := time.ParseDuration(p.str("interval", ""))
+		if err != nil || d <= 0 {
+			return usagef("invalid --interval %q: expected positive Go duration (e.g. 250ms, 1s)", p.str("interval", ""))
+		}
+		interval = d
+	}
+	anyMode := p.bool("any")
+
+	c, _, err := e.client()
+	if err != nil {
+		return err
+	}
+
+	ctx, stop := signal.NotifyContext(e.ctx, syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
+	var cancel context.CancelFunc
+	if timeout > 0 {
+		ctx, cancel = context.WithTimeout(ctx, timeout)
+		defer cancel()
+	}
+
+	statuses := make([]*core.StatusResult, len(ids))
+	check := func() (bool, error) {
+		settledCount := 0
+		for i, id := range ids {
+			st, err := c.Status(ctx, id)
+			if err != nil {
+				return false, err
+			}
+			statuses[i] = st
+			if isWaitSettled(st.State) {
+				settledCount++
+			}
+		}
+		if anyMode {
+			return settledCount > 0, nil
+		}
+		return settledCount == len(ids), nil
+	}
+
+	done, err := check()
+	if err != nil {
+		if errors.Is(err, context.DeadlineExceeded) {
+			return fmt.Errorf("wait timed out after %s", timeout)
+		}
+		return err
+	}
+	if !done {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for !done {
+			select {
+			case <-ctx.Done():
+				if errors.Is(ctx.Err(), context.DeadlineExceeded) {
+					return fmt.Errorf("wait timed out after %s", timeout)
+				}
+				return ctx.Err()
+			case <-ticker.C:
+				done, err = check()
+				if err != nil {
+					if errors.Is(err, context.DeadlineExceeded) {
+						return fmt.Errorf("wait timed out after %s", timeout)
+					}
+					return err
+				}
+			}
+		}
+	}
+
+	jobs := make([]waitJob, len(ids))
+	var b strings.Builder
+	for i, st := range statuses {
+		wj := waitJob{
+			JobID:         st.JobID,
+			State:         st.State,
+			Lane:          st.Lane,
+			Harness:       st.Harness,
+			Model:         st.Model,
+			ElapsedS:      st.ElapsedS,
+			LastEventID:   st.LastEventID,
+			Summary:       st.LastSummary,
+			BlockedReason: st.BlockedReason,
+			SessionID:     st.SessionID,
+			WorktreePath:  st.WorktreePath,
+			BranchName:    st.BranchName,
+			Coordinator:   st.Coordinator,
+		}
+		if store.IsTerminalState(st.State) {
+			if res, rerr := c.Result(ctx, st.JobID); rerr == nil && res != nil {
+				wj.ExitCode = res.ExitCode
+				wj.ErrorKind = res.ErrorKind
+				wj.LogPath = res.LogPath
+				if res.Summary != "" {
+					wj.Summary = res.Summary
+				}
+			}
+		}
+		jobs[i] = wj
+		fmt.Fprintf(&b, "%s  state=%s lane=%s elapsed=%ds", wj.JobID, wj.State, wj.Lane, wj.ElapsedS)
+		if wj.ExitCode != nil {
+			fmt.Fprintf(&b, " exit_code=%d", *wj.ExitCode)
+		}
+		if wj.BlockedReason != "" {
+			fmt.Fprintf(&b, " blocked=%s", wj.BlockedReason)
+		}
+		if i+1 < len(statuses) {
+			b.WriteByte('\n')
+		}
+	}
+	return e.emit(waitResult{TimedOut: false, Jobs: jobs}, b.String())
 }
 
 func cmdDoctor(e *env, p parsed) error {

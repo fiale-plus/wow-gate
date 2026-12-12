@@ -13,6 +13,7 @@ type JobSpec struct {
 	CWD       string
 	SessionID string
 	Env       []string
+	ExtraArgs []string
 	Metadata  map[string]any
 }
 type ExtractedURL struct {

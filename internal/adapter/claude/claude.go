@@ -48,6 +48,7 @@ func (a *Adapter) BuildCommand(spec adapter.JobSpec) (string, []string, []string
 	if spec.Effort != "" {
 		args = append(args, "--effort", spec.Effort)
 	}
+	args = append(args, spec.ExtraArgs...)
 	env := append([]string(nil), spec.Env...)
 	return a.bin, args, env
 }

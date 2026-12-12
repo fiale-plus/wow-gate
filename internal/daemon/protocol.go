@@ -14,6 +14,7 @@ import (
 	"github.com/fiale-plus/wow-gate/internal/adapter/claude"
 	"github.com/fiale-plus/wow-gate/internal/adapter/codex"
 	"github.com/fiale-plus/wow-gate/internal/adapter/omp"
+	"github.com/fiale-plus/wow-gate/internal/adapter/pi"
 	"github.com/fiale-plus/wow-gate/internal/config"
 )
 
@@ -68,6 +69,7 @@ type DoctorResult struct {
 	StateDir    string               `json:"state_dir"`
 	Tools       map[string]ToolCheck `json:"tools"`
 	Lanes       []string             `json:"lanes"`
+	LaneModes   map[string]string    `json:"lane_modes,omitempty"`
 }
 
 // DefaultRegistry registers mock, omp, codex and claude adapters.
@@ -77,6 +79,7 @@ func DefaultRegistry() *adapter.Registry {
 	r.Register(omp.New())
 	r.Register(codex.New())
 	r.Register(claude.New())
+	r.Register(pi.New())
 	return r
 }
 
@@ -98,8 +101,14 @@ func RunDoctor(ctx context.Context, cfg *config.Config, configPath string, reg *
 			res.Lanes = append(res.Lanes, name)
 		}
 		sort.Strings(res.Lanes)
+		if len(cfg.Lanes) > 0 {
+			res.LaneModes = map[string]string{}
+			for name, lane := range cfg.Lanes {
+				res.LaneModes[name] = lane.EffectiveDelegationMode()
+			}
+		}
 	}
-	for _, name := range []string{"omp", "codex", "claude"} {
+	for _, name := range []string{"omp", "codex", "claude", "pi"} {
 		a, ok := reg.Get(name)
 		if !ok {
 			res.Tools[name] = ToolCheck{Error: "adapter not registered"}

@@ -53,6 +53,25 @@ type LaneConfig struct {
 	FallbackLane    string            `yaml:"fallback_lane"`
 	Env             map[string]string `yaml:"env"`
 	EnvPassthrough  []string          `yaml:"env_passthrough"`
+	ExtraArgs       []string          `yaml:"extra_args,omitempty"`
+	DelegationMode  string            `yaml:"delegation_mode,omitempty"`
+}
+
+const (
+	DelegationModeStandard = "standard"
+	DelegationModeStrict   = "strict"
+)
+
+// EffectiveDelegationMode returns the lane's delegation mode, defaulting to standard.
+func (l LaneConfig) EffectiveDelegationMode() string {
+	if l.DelegationMode == DelegationModeStrict {
+		return DelegationModeStrict
+	}
+	return DelegationModeStandard
+}
+
+func validDelegationMode(m string) bool {
+	return m == "" || m == DelegationModeStandard || m == DelegationModeStrict
 }
 
 func ExpandHome(path string) string {
@@ -137,7 +156,7 @@ func Load(configPath, stateDirOverride string) (*Config, error) {
 	return c, nil
 }
 
-func validHarness(h string) bool { return h == "omp" || h == "codex" || h == "claude" || h == "mock" }
+func validHarness(h string) bool { return h == "omp" || h == "codex" || h == "claude" || h == "pi" || h == "mock" }
 
 // ValidateCoordinator checks the optional coordinator identifier.
 func ValidateCoordinator(id string) error {
@@ -179,6 +198,9 @@ func (c *Config) Validate() error {
 		}
 		if lane.Concurrency < 1 {
 			return fmt.Errorf("lane %q: concurrency must be at least 1", name)
+		}
+		if !validDelegationMode(lane.DelegationMode) {
+			return fmt.Errorf("lane %q: invalid delegation_mode %q (expected standard or strict)", name, lane.DelegationMode)
 		}
 		if lane.FallbackLane != "" {
 			if _, ok := c.Lanes[lane.FallbackLane]; !ok {

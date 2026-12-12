@@ -35,7 +35,8 @@ func (a *Adapter) CheckBinary(ctx context.Context) (string, error) {
 	return strings.TrimSpace(strings.SplitN(string(b), "\n", 2)[0]), nil
 }
 func (a *Adapter) BuildCommand(spec adapter.JobSpec) (string, []string, []string) {
-	return a.bin, []string{"app-server"}, append([]string(nil), spec.Env...)
+	args := append([]string{"app-server"}, spec.ExtraArgs...)
+	return a.bin, args, append([]string(nil), spec.Env...)
 }
 func (a *Adapter) request(method string, params map[string]any) ([]byte, error) {
 	a.nextID++

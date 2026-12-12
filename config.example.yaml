@@ -28,3 +28,17 @@ lanes:
   #   harness: claude
   #   concurrency: 1
   #   require_approval: true
+  # pi-sandboxed:
+  #   harness: pi
+  #   model: local-provider/your-local-model
+  #   effort: low
+  #   concurrency: 1
+  #   delegation_mode: strict
+  #   extra_args:
+  #     - --no-extensions
+  #     - --no-mcp
+  #     - --no-skills
+  #     - --no-prompt-templates
+  #     - --no-context-files
+  #     - --tools
+  #     - read,bash,edit,write
